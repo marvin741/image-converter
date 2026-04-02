@@ -1,0 +1,519 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>이미지 변환기</title>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/heic2any/0.0.4/heic2any.min.js"></script>
+<link href="https://fonts.googleapis.com/css2?family=Noto+Sans+KR:wght@400;700&family=JetBrains+Mono:wght@500&display=swap" rel="stylesheet">
+<style>
+* { margin: 0; padding: 0; box-sizing: border-box; }
+
+:root {
+  --bg: #0e0e10;
+  --surface: #1a1a1f;
+  --border: #2a2a32;
+  --text: #e4e4e8;
+  --text-dim: #7a7a85;
+  --accent: #6c5ce7;
+  --accent-glow: rgba(108, 92, 231, 0.15);
+  --success: #00b894;
+  --drop-border: #6c5ce7;
+}
+
+body {
+  font-family: 'Noto Sans KR', sans-serif;
+  background: var(--bg);
+  color: var(--text);
+  min-height: 100vh;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  padding: 40px 20px;
+}
+
+h1 {
+  font-size: 28px;
+  font-weight: 700;
+  margin-bottom: 6px;
+  letter-spacing: -0.5px;
+}
+
+.subtitle {
+  color: var(--text-dim);
+  font-size: 14px;
+  margin-bottom: 32px;
+}
+
+.container {
+  width: 100%;
+  max-width: 520px;
+}
+
+.drop-zone {
+  border: 2px dashed var(--border);
+  border-radius: 16px;
+  padding: 48px 24px;
+  text-align: center;
+  cursor: pointer;
+  transition: all 0.25s ease;
+  background: var(--surface);
+  position: relative;
+}
+
+.drop-zone:hover,
+.drop-zone.dragover {
+  border-color: var(--drop-border);
+  background: var(--accent-glow);
+}
+
+.drop-zone.dragover {
+  transform: scale(1.01);
+}
+
+.drop-icon {
+  width: 48px;
+  height: 48px;
+  margin: 0 auto 16px;
+  border-radius: 12px;
+  background: var(--accent-glow);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.drop-icon svg {
+  width: 24px;
+  height: 24px;
+  stroke: var(--accent);
+  fill: none;
+  stroke-width: 2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.drop-text {
+  font-size: 15px;
+  color: var(--text);
+  margin-bottom: 4px;
+}
+
+.drop-hint {
+  font-size: 12px;
+  color: var(--text-dim);
+}
+
+.drop-zone input {
+  display: none;
+}
+
+.format-bar {
+  display: flex;
+  gap: 8px;
+  margin-top: 20px;
+  padding: 4px;
+  background: var(--surface);
+  border-radius: 12px;
+  border: 1px solid var(--border);
+}
+
+.format-btn {
+  flex: 1;
+  padding: 10px;
+  border: none;
+  border-radius: 8px;
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 14px;
+  font-weight: 500;
+  cursor: pointer;
+  transition: all 0.2s ease;
+  background: transparent;
+  color: var(--text-dim);
+}
+
+.format-btn.active {
+  background: var(--accent);
+  color: #fff;
+  box-shadow: 0 2px 12px rgba(108, 92, 231, 0.3);
+}
+
+.format-btn:not(.active):hover {
+  color: var(--text);
+  background: rgba(255,255,255,0.05);
+}
+
+.quality-row {
+  display: none;
+  align-items: center;
+  gap: 12px;
+  margin-top: 16px;
+  padding: 12px 16px;
+  background: var(--surface);
+  border-radius: 12px;
+  border: 1px solid var(--border);
+}
+
+.quality-row.show { display: flex; }
+
+.quality-row label {
+  font-size: 13px;
+  color: var(--text-dim);
+  white-space: nowrap;
+}
+
+.quality-row input[type="range"] {
+  flex: 1;
+  accent-color: var(--accent);
+}
+
+.quality-val {
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 13px;
+  color: var(--accent);
+  min-width: 36px;
+  text-align: right;
+}
+
+.preview-area {
+  display: none;
+  margin-top: 24px;
+}
+
+.preview-area.show { display: block; }
+
+.preview-card {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 16px;
+  overflow: hidden;
+  animation: fadeUp 0.3s ease;
+}
+
+@keyframes fadeUp {
+  from { opacity: 0; transform: translateY(8px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+
+.preview-img-wrap {
+  position: relative;
+  background: repeating-conic-gradient(#1f1f25 0% 25%, #16161b 0% 50%) 0 0 / 16px 16px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 180px;
+  max-height: 320px;
+  overflow: hidden;
+}
+
+.preview-img-wrap img {
+  max-width: 100%;
+  max-height: 320px;
+  display: block;
+}
+
+.preview-info {
+  padding: 16px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.file-meta {
+  min-width: 0;
+}
+
+.file-name {
+  font-size: 13px;
+  font-weight: 700;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.file-details {
+  font-size: 12px;
+  color: var(--text-dim);
+  margin-top: 2px;
+  font-family: 'JetBrains Mono', monospace;
+}
+
+.size-diff {
+  font-size: 11px;
+  margin-top: 2px;
+}
+
+.size-diff.smaller { color: var(--success); }
+.size-diff.bigger { color: #e17055; }
+
+.btn-download {
+  padding: 10px 20px;
+  border: none;
+  border-radius: 10px;
+  background: var(--accent);
+  color: #fff;
+  font-family: 'Noto Sans KR', sans-serif;
+  font-size: 13px;
+  font-weight: 700;
+  cursor: pointer;
+  transition: all 0.2s ease;
+  white-space: nowrap;
+  flex-shrink: 0;
+}
+
+.btn-download:hover {
+  box-shadow: 0 4px 16px rgba(108, 92, 231, 0.4);
+  transform: translateY(-1px);
+}
+
+.btn-reset {
+  display: none;
+  margin-top: 16px;
+  width: 100%;
+  padding: 12px;
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  background: transparent;
+  color: var(--text-dim);
+  font-family: 'Noto Sans KR', sans-serif;
+  font-size: 13px;
+  cursor: pointer;
+  transition: all 0.2s ease;
+}
+
+.btn-reset.show { display: block; }
+.btn-reset:hover { border-color: var(--text-dim); color: var(--text); }
+</style>
+</head>
+<body>
+
+<h1>이미지 변환기</h1>
+<p class="subtitle">JPG ↔ PNG · HEIC → JPG/PNG · 드래그앤드롭으로 간단하게</p>
+
+<div class="container">
+  <div class="drop-zone" id="dropZone">
+    <div class="drop-icon">
+      <svg viewBox="0 0 24 24"><path d="M21 15v4a2 2 0 01-2 2H5a2 2 0 01-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" y1="3" x2="12" y2="15"/></svg>
+    </div>
+    <p class="drop-text">이미지를 여기에 놓거나 클릭하세요</p>
+    <p class="drop-hint">JPG, PNG, HEIC 지원</p>
+    <input type="file" id="fileInput" accept="image/jpeg,image/png,image/heic,image/heif,.heic,.heif">
+  </div>
+
+  <div class="format-bar">
+    <button class="format-btn active" data-format="jpg" onclick="setFormat('jpg')">.JPG</button>
+    <button class="format-btn" data-format="png" onclick="setFormat('png')">.PNG</button>
+  </div>
+
+  <div class="quality-row" id="qualityRow">
+    <label>품질</label>
+    <input type="range" id="qualitySlider" min="10" max="100" value="92" oninput="updateQuality(this.value)">
+    <span class="quality-val" id="qualityVal">92%</span>
+  </div>
+
+  <div class="preview-area" id="previewArea">
+    <div class="preview-card">
+      <div class="preview-img-wrap">
+        <img id="previewImg" alt="미리보기">
+      </div>
+      <div class="preview-info">
+        <div class="file-meta">
+          <div class="file-name" id="fileName"></div>
+          <div class="file-details" id="fileDetails"></div>
+          <div class="size-diff" id="sizeDiff"></div>
+        </div>
+        <button class="btn-download" id="btnDownload" onclick="downloadFile()">다운로드</button>
+      </div>
+    </div>
+  </div>
+
+  <button class="btn-reset" id="btnReset" onclick="resetAll()">다른 이미지 변환하기</button>
+</div>
+
+<script>
+var currentFile = null;
+var convertedBlob = null;
+var targetFormat = 'jpg';
+var quality = 0.92;
+var originalSize = 0;
+
+var dropZone = document.getElementById('dropZone');
+var fileInput = document.getElementById('fileInput');
+var previewArea = document.getElementById('previewArea');
+var qualityRow = document.getElementById('qualityRow');
+var btnReset = document.getElementById('btnReset');
+
+dropZone.addEventListener('click', function() { fileInput.click(); });
+fileInput.addEventListener('change', function(e) {
+  if (e.target.files[0]) handleFile(e.target.files[0]);
+});
+
+dropZone.addEventListener('dragover', function(e) {
+  e.preventDefault();
+  dropZone.classList.add('dragover');
+});
+dropZone.addEventListener('dragleave', function() {
+  dropZone.classList.remove('dragover');
+});
+dropZone.addEventListener('drop', function(e) {
+  e.preventDefault();
+  dropZone.classList.remove('dragover');
+  var file = e.dataTransfer.files[0];
+  if (file && (file.type.match(/image\/(jpeg|png|heic|heif)/) || /\.(heic|heif)$/i.test(file.name))) {
+    handleFile(file);
+  }
+});
+
+function handleFile(file) {
+  var isHeic = file.type === 'image/heic'
+    || file.type === 'image/heif'
+    || /\.(heic|heif)$/i.test(file.name);
+
+  if (isHeic) {
+    handleHeicFile(file);
+    return;
+  }
+
+  currentFile = file;
+  originalSize = file.size;
+
+  // 입력이 JPG면 출력을 PNG로 자동 전환, 반대도
+  if (file.type === 'image/jpeg') {
+    setFormat('png');
+  } else {
+    setFormat('jpg');
+  }
+
+  convertImage();
+}
+
+function handleHeicFile(originalFile) {
+  originalSize = originalFile.size;
+
+  // 드롭존에 변환 중 표시
+  var dropText = document.querySelector('.drop-text');
+  var origText = dropText.textContent;
+  dropText.textContent = 'HEIC 변환 중...';
+  dropZone.style.pointerEvents = 'none';
+
+  heic2any({ blob: originalFile, toType: 'image/png' })
+    .then(function(resultBlob) {
+      // 변환된 PNG를 File 객체로 감싸기
+      var baseName = originalFile.name.replace(/\.(heic|heif)$/i, '');
+      currentFile = new File([resultBlob], baseName + '.png', {
+        type: 'image/png'
+      });
+
+      dropText.textContent = origText;
+      dropZone.style.pointerEvents = '';
+
+      setFormat('jpg');
+      convertImage();
+    })
+    .catch(function(err) {
+      console.error('HEIC 변환 실패:', err);
+      dropText.textContent = 'HEIC 변환 실패. 다시 시도해주세요.';
+      dropZone.style.pointerEvents = '';
+      setTimeout(function() {
+        dropText.textContent = origText;
+      }, 3000);
+    });
+}
+
+function setFormat(fmt) {
+  targetFormat = fmt;
+  document.querySelectorAll('.format-btn').forEach(function(btn) {
+    btn.classList.toggle('active', btn.dataset.format === fmt);
+  });
+
+  // JPG만 품질 설정 표시
+  qualityRow.classList.toggle('show', fmt === 'jpg');
+
+  if (currentFile) convertImage();
+}
+
+function updateQuality(val) {
+  quality = val / 100;
+  document.getElementById('qualityVal').textContent = val + '%';
+  if (currentFile) convertImage();
+}
+
+function convertImage() {
+  var img = new Image();
+  img.onload = function() {
+    var canvas = document.createElement('canvas');
+    canvas.width = img.naturalWidth;
+    canvas.height = img.naturalHeight;
+    var ctx = canvas.getContext('2d');
+
+    // PNG → JPG 변환 시 투명 배경을 흰색으로
+    if (targetFormat === 'jpg') {
+      ctx.fillStyle = '#ffffff';
+      ctx.fillRect(0, 0, canvas.width, canvas.height);
+    }
+
+    ctx.drawImage(img, 0, 0);
+
+    var mimeType = targetFormat === 'jpg' ? 'image/jpeg' : 'image/png';
+    var q = targetFormat === 'jpg' ? quality : undefined;
+
+    canvas.toBlob(function(blob) {
+      convertedBlob = blob;
+      showPreview(blob, img.naturalWidth, img.naturalHeight);
+    }, mimeType, q);
+  };
+  img.src = URL.createObjectURL(currentFile);
+}
+
+function showPreview(blob, w, h) {
+  var previewImg = document.getElementById('previewImg');
+  previewImg.src = URL.createObjectURL(blob);
+
+  var baseName = currentFile.name.replace(/\.[^.]+$/, '');
+  var newName = baseName + '.' + targetFormat;
+  document.getElementById('fileName').textContent = newName;
+  document.getElementById('fileDetails').textContent =
+    w + ' × ' + h + '  ·  ' + formatSize(blob.size);
+
+  var diff = blob.size - originalSize;
+  var diffEl = document.getElementById('sizeDiff');
+  if (diff < 0) {
+    diffEl.textContent = formatSize(Math.abs(diff)) + ' 줄어듦';
+    diffEl.className = 'size-diff smaller';
+  } else if (diff > 0) {
+    diffEl.textContent = formatSize(diff) + ' 늘어남';
+    diffEl.className = 'size-diff bigger';
+  } else {
+    diffEl.textContent = '크기 동일';
+    diffEl.className = 'size-diff';
+  }
+
+  previewArea.classList.add('show');
+  btnReset.classList.add('show');
+}
+
+function downloadFile() {
+  var baseName = currentFile.name.replace(/\.[^.]+$/, '');
+  var newName = baseName + '.' + targetFormat;
+  var a = document.createElement('a');
+  a.href = URL.createObjectURL(convertedBlob);
+  a.download = newName;
+  a.click();
+}
+
+function resetAll() {
+  currentFile = null;
+  convertedBlob = null;
+  fileInput.value = '';
+  previewArea.classList.remove('show');
+  btnReset.classList.remove('show');
+}
+
+function formatSize(bytes) {
+  if (bytes < 1024) return bytes + ' B';
+  if (bytes < 1048576) return (bytes / 1024).toFixed(1) + ' KB';
+  return (bytes / 1048576).toFixed(1) + ' MB';
+}
+</script>
+</body>
+</html>
